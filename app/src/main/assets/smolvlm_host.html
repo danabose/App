@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Eytatye SmolVLM Worker Host</title>
+</head>
+<body>
+<script>
+(function () {
+  let worker = null;
+
+  if (navigator.storage && typeof navigator.storage.persist === "function") {
+    navigator.storage.persist().catch(function () {});
+  }
+
+  function ensureWorker() {
+    if (worker) return worker;
+    worker = new Worker("https://appassets.androidplatform.net/assets/smolvlm_worker.js", {
+      type: "module"
+    });
+    worker.onmessage = function (ev) {
+      const msg = ev.data || {};
+      if (!window.AndroidBridge) return;
+      if (msg.type === "progress") {
+        window.AndroidBridge.onProgress(Math.round(msg.percent || 0), String(msg.file || ""));
+      } else if (msg.type === "ready") {
+        window.AndroidBridge.onReady(String(msg.backend || "WASM q4"));
+      } else if (msg.type === "cacheStatus") {
+        window.AndroidBridge.onCacheStatus(Boolean(msg.cached), String(msg.backend || ""));
+      } else if (msg.type === "stage") {
+        window.AndroidBridge.onInferenceStage(String(msg.requestId || ""), String(msg.stage || ""));
+      } else if (msg.type === "result") {
+        window.AndroidBridge.onInferenceResult(String(msg.requestId || ""), String(msg.text || ""));
+      } else if (msg.type === "error") {
+        window.AndroidBridge.onWorkerError(String(msg.requestId || ""), String(msg.message || "Worker error"));
+      }
+    };
+    worker.onerror = function (err) {
+      if (window.AndroidBridge) {
+        window.AndroidBridge.onWorkerError("", String(err && err.message ? err.message : "Worker crash"));
+      }
+    };
+    return worker;
+  }
+
+  window.eytatyeWorker = {
+    checkCache: function () {
+      ensureWorker().postMessage({ type: "checkCache" });
+    },
+    downloadModel: function () {
+      ensureWorker().postMessage({ type: "loadModel" });
+    },
+    clearCache: function () {
+      ensureWorker().postMessage({ type: "clearCache" });
+    },
+    analyzeRgb: function (requestId, rgbBase64, width, height, promptText) {
+      ensureWorker().postMessage({
+        type: "analyze",
+        requestId: requestId,
+        rgbBase64: rgbBase64,
+        width: width,
+        height: height,
+        promptText: promptText
+      });
+    }
+  };
+
+  // Probe Chrome CacheStorage as soon as bridge loads
+  ensureWorker().postMessage({ type: "checkCache" });
+})();
+</script>
+</body>
+</html>

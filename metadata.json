@@ -1,0 +1,6 @@
+{
+  "name": "Eytatye — Hakim AI",
+  "description": "100% offline-first smartphone microscope AI for school biology, crop leaf health, and preliminary specimen screening.",
+  "requestFramePermissions": ["CAMERA"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
